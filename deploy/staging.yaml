@@ -1,0 +1,87 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: health-file-summarised-data-processor
+  namespace: platform
+  labels:
+    app: health-file-summarised-data-processor
+    service: health-file-summarised-data-processor
+spec:
+  ports:
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: 8080
+  selector:
+    app: health-file-summarised-data-processor
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: platform-health-file-summarised-data-processor
+  namespace: platform
+  labels:
+    account: health-file-summarised-data-processor
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: health-file-summarised-data-processor
+  namespace: platform
+  labels:
+    app: health-file-summarised-data-processor
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: health-file-summarised-data-processor
+  template:
+    metadata:
+      labels:
+        app: health-file-summarised-data-processor
+    spec:
+      serviceAccountName: platform-health-file-summarised-data-processor
+      containers:
+      - name: health-file-summarised-data-processor
+        image: 556943855344.dkr.ecr.ap-south-1.amazonaws.com/health-file-summarised-data-processor-svc:latest-staging
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8080
+        env:
+        - name: PROFILE
+          value: "staging"
+        - name: JAVA_OPTS
+          value: "-Xms1.5g -Xmx1.5g"  # JVM heap size options
+        resources:
+          requests:
+            memory: "2Gi"    
+            cpu: "100m"          
+          limits:
+            memory: "2Gi"     
+#             cpu: "300m"          
+# ---
+# apiVersion: autoscaling/v2
+# kind: HorizontalPodAutoscaler
+# metadata:
+#   name: health-file-summarised-data-processor-hpa
+#   namespace: platform
+# spec:
+#   scaleTargetRef:
+#     apiVersion: apps/v1
+#     kind: Deployment
+#     name: health-file-summarised-data-processor
+#   minReplicas: 2
+#   maxReplicas: 5
+#   metrics:
+#   - type: Resource
+#     resource:
+#       name: cpu
+#       target:
+#         type: Utilization
+#         averageUtilization: 80
+#   - type: Resource
+#     resource:
+#       name: memory
+#       target:
+#         type: Utilization
+#         averageUtilization: 80
