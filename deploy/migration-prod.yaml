@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: health-file-summarised-data-processor-migration
+  namespace: platform
+  labels:
+    app: health-file-summarised-data-processor-migration
+    service: health-file-summarised-data-processor-migration
+spec:
+  ports:
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: 8080
+  selector:
+    app: health-file-summarised-data-processor-migration
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: platform-health-file-summarised-data-processor-migration
+  namespace: platform
+  labels:
+    account: health-file-summarised-data-processor-migration
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: health-file-summarised-data-processor-migration
+  namespace: platform
+  labels:
+    app: health-file-summarised-data-processor-migration
+spec:
+  replicas: 6
+  selector:
+    matchLabels:
+      app: health-file-summarised-data-processor-migration
+  template:
+    metadata:
+      labels:
+        app: health-file-summarised-data-processor-migration
+    spec:
+      serviceAccountName: platform-health-file-summarised-data-processor-migration
+      containers:
+      - name: health-file-summarised-data-processor-migration
+        image: 556943855344.dkr.ecr.ap-south-1.amazonaws.com/health-file-summarised-data-processor-migration-svc:latest-prod
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8080
+        env:
+        - name: PROFILE
+          value: "prod2"
+        #- name: JAVA_OPTS
+        #  value: "-Xms1g -Xmx2g"  # Adjusted JVM heap size based on memory usage and recommendations
+        resources:
+          requests:
+            memory: "2Gi"  # Slightly adjusted for average usage, with a buffer
+            cpu: "250m"    # Increased CPU allocation for stability
+          #limits:
+          #  memory: "3Gi"  # Sufficient memory limit based on observed usage
+          #  cpu: "500m"
