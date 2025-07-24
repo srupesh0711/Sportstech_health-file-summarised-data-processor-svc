@@ -14,7 +14,6 @@ import java.util.concurrent.Future;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Component;
 
-import com.sportstech.config.model.Event;
 import com.sportstech.config.util.AuthUtil;
 import com.sportstech.healthfile.summarised.repository.DailySummarisedHealthFileDataRepository;
 import com.sportstech.healthfile.summarised.repository.HourlySummarisedHealthFileDataRepository;
@@ -44,8 +43,7 @@ public class InternalLogMetrics extends AbstractSummarisedDataProcessingStrategy
 	}
 
 	@Override
-	public SummarisedEventData processEvent(Event<SummarisedEventData> event) {
-		SummarisedEventData eventData = event.getData();
+	public SummarisedEventData processEvent(SummarisedEventData eventData, String eventId) {
 		Long userId = eventData.getUserId() != null ? eventData.getUserId() : AuthUtil.getUserPrincipal().getUserId();
 		log.info("internal data processing for userId : {}", userId);
 		User user = User.builder().id(userId).build();

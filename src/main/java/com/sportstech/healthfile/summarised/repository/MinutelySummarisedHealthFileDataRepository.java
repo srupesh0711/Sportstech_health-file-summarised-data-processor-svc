@@ -36,7 +36,7 @@ public interface MinutelySummarisedHealthFileDataRepository
 			+ "GROUP BY \n"
 			+ "    user_id, DATE_TRUNC('hour', local_date_time)\n"
 			+ "", nativeQuery = true)
-	SummarisedAvgData fetchHourlyAggregates(@Param("userId") Long userId, @Param("localDateTime") LocalDateTime localDateTime);
+	SummarisedAvgData fetchMinutelyAggregates(@Param("userId") Long userId, @Param("localDateTime") LocalDateTime localDateTime);
 	
 	@Query(value = "SELECT \n"
 			+ "    COALESCE(internal.user_id, wearables.user_id, health_app.user_id) AS user_id,\n"

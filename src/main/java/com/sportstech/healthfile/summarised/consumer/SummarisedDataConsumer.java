@@ -1,7 +1,5 @@
 package com.sportstech.healthfile.summarised.consumer;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
@@ -37,12 +35,14 @@ public class SummarisedDataConsumer extends AbstractKafkaConsumer<SummarisedEven
 
 	@Override
 	public void handle(Event<SummarisedEventData> event) {
-		Instant startTime = Instant.now(); // Capture start time to calculate record processing time
+		// Instant startTime = Instant.now(); // Capture start time to calculate record
+		// processing time
 		RLock lock = redissonClient.getLock("HealthFileData-" + AuthUtil.getUserPrincipal().getUserId());
 		try {
 			lock.lock(5, TimeUnit.SECONDS);
 			log.info("Acquired lock for session: {}", AuthUtil.getUserPrincipal().getUserId());
-			summarisedDataProcessingStrategyFactory.getStrategy(event.getData()).processEvent(event);
+			summarisedDataProcessingStrategyFactory.getStrategy(event.getData()).processEvent(event.getData(),
+					event.getUuid());
 			log.info("Processed event for session: {}", AuthUtil.getUserPrincipal().getUserId());
 		} catch (Exception e) {
 			log.error("Error processing event for session {}: {}", AuthUtil.getUserPrincipal().getUserId(), e.getMessage());
@@ -51,11 +51,13 @@ public class SummarisedDataConsumer extends AbstractKafkaConsumer<SummarisedEven
 				lock.unlock(); // Release the lock in doFinally
 				log.info("Released lock for session: {}", AuthUtil.getUserPrincipal().getUserId());
 			}
-			Instant endTime = Instant.now(); // Capture end time
-			Duration processingTime = Duration.between(startTime, endTime);
-			Duration receviedTime = Duration.between(event.getTime(), startTime);
-			log.info("Received time for event {}: {} ms", event.getUuid(), receviedTime.toMillis());
-			log.info("Processing time for event {}: {} ms", event.getUuid(), processingTime.toMillis());
+			// Instant endTime = Instant.now(); // Capture end time
+			// Duration processingTime = Duration.between(startTime, endTime);
+			// Duration receviedTime = Duration.between(event.getTime(), startTime);
+			// log.info("Received time for event {}: {} ms", event.getUuid(),
+			// receviedTime.toMillis());
+			// log.info("Processing time for event {}: {} ms", event.getUuid(),
+			// processingTime.toMillis());
 		}
 
 	}

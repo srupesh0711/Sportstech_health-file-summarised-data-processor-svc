@@ -1,6 +1,7 @@
 package com.sportstech.healthfile.summarised.service.impl;
 
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -13,6 +14,8 @@ import java.util.Date;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -66,6 +69,7 @@ import com.sportstech.model.healthfile.summarised.sleep.MonthlySummarisedHealthF
 import com.sportstech.model.healthfile.summarised.sleep.MonthlyWearablesSleepData;
 import com.sportstech.model.user.User;
 
+import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -149,8 +153,20 @@ public abstract class AbstractSummarisedDataProcessingStrategy implements Summar
 	@Autowired
 	protected MonthlySummarisedHealthFileSleepDataRepository monthlySummarisedHealthFileSleepDataRepository;
 
+	private static final ExecutorService logExecutor = Executors.newSingleThreadExecutor();
+
+	public void asyncLog(String message, Object... args) {
+		logExecutor.execute(() -> log.info(message, args));
+	}
+
+	@PreDestroy
+	public void shutdownLogger() {
+		log.info("Shutting down log executor...");
+		logExecutor.shutdown();
+	}
+
 	public LocalTimeResponseDTO getLocalTime(Long epochSec, String timeZone) {
-		log.info("MetricsUtil :: epochSec : {}, timeZone : {}", epochSec, timeZone);
+		asyncLog("MetricsUtil :: epochSec : {}, timeZone : {}", epochSec, timeZone);
 		Instant instant = Instant.ofEpochSecond(epochSec);
 		ZoneId zoneId = ZoneId.of(timeZone);
 		ZonedDateTime zonedLocalTime = instant.atZone(zoneId);
@@ -158,7 +174,7 @@ public abstract class AbstractSummarisedDataProcessingStrategy implements Summar
 		Date date = Date.from(zonedInstant);
 		DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss z");
 		String localtime = zonedLocalTime.format(formatter);
-		log.info("MetricsUtil ::zonedlocaltime {} formatted localtime : {}", zonedLocalTime.toLocalDateTime(), localtime);
+		asyncLog("MetricsUtil ::zonedlocaltime {} formatted localtime : {}", zonedLocalTime.toLocalDateTime(), localtime);
 		LocalTimeResponseDTO response = LocalTimeResponseDTO.builder().date(date).formattedTime(localtime)
 				.localDateTime(zonedLocalTime.toLocalDateTime()).build();
 		return response;
@@ -208,7 +224,7 @@ public abstract class AbstractSummarisedDataProcessingStrategy implements Summar
 	private <T> void saveDailyWearablesSleepData(Long mainEntityId, SummarisedEventData eventData, Class<T> type) {
 		List<DailyWearablesSleepData> existingSleepData = new ArrayList<>();
 		List<DailyWearablesSleepData> sleepDataList = eventData.getSleepData().stream().map(s -> {
-			log.info("SLEEP DATA START TIME: {}", s.getStartTime());
+			asyncLog("SLEEP DATA START TIME: {}", s.getStartTime());
 			LocalDateTime startTime = LocalDateTime.parse(s.getStartTime(),
 					DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
 			LocalDateTime endTime = LocalDateTime.parse(s.getEndTime(), DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
@@ -440,7 +456,7 @@ public abstract class AbstractSummarisedDataProcessingStrategy implements Summar
 	// new methods
 
 	public MinutelySummarisedHealthFileData saveMinutelySummarisedHealthFileData(Long userId, User user,
-			SummarisedAvgData avgData, LocalDateTime dateTime) {
+			SummarisedAvgData avgData, LocalDateTime dateTime, String source) {
 		MinutelySummarisedHealthFileData summarisedData = minutelySummarisedHealthFileDataRepository
 				.findByUserIdAndDate(userId, dateTime).orElse(new MinutelySummarisedHealthFileData());
 		summarisedData.setUser(user);
@@ -452,16 +468,37 @@ public abstract class AbstractSummarisedDataProcessingStrategy implements Summar
 		summarisedData.setHeartRate(avgData.getHeartRate());
 		summarisedData.setHeartRateVariability(avgData.getHeartRateVariability());
 		summarisedData.setRestingHeartRate(avgData.getRestingHeartRate());
+		summarisedData.setSource(source);
 		return minutelySummarisedHealthFileDataRepository.save(summarisedData);
 	}
 
 	public void updateHourlySummarised(Long userId, User user, MinutelySummarisedHealthFileData minutelySummarised) {
+		Instant hourlyTimeCalcStartTime = Instant.now();
 		LocalDateTime fromHour = minutelySummarised.getLocalDateTime().truncatedTo(ChronoUnit.HOURS);
-		log.info("calculating hourly : {}, {}", fromHour);
+		Instant hourlyTimeCalcEndTime = Instant.now();
+		Duration hourlyTimeCalcProcessingTime = Duration.between(hourlyTimeCalcStartTime, hourlyTimeCalcEndTime);
+		asyncLog("SummarisedEvent::{}::{} Processing time for hourlyTimeCalc: {} ms", user.getId(),
+				AuthUtil.getUserPrincipal().getContextId(), hourlyTimeCalcProcessingTime.toMillis());
+		asyncLog("calculating hourly : {}, {}", fromHour);
+
+		Instant fetchMinutelyAggregatesStartTime = Instant.now();
 		SummarisedAvgData hourlyAvgData = minutelySummarisedHealthFileDataRepository
-				.fetchHourlyAggregates(minutelySummarised.getUser().getId(), fromHour);
+				.fetchMinutelyAggregates(minutelySummarised.getUser().getId(), fromHour);
+		Instant fetchMinutelyAggregatesEndTime = Instant.now();
+		Duration fetchMinutelyAggregatesProcessingTime = Duration.between(fetchMinutelyAggregatesStartTime,
+				fetchMinutelyAggregatesEndTime);
+		asyncLog("SummarisedEvent::{}::{} Processing time for fetchMinutelyAggregates: {} ms", user.getId(),
+				AuthUtil.getUserPrincipal().getContextId(), fetchMinutelyAggregatesProcessingTime.toMillis());
+
+		Instant saveHourlySummarisedStartTime = Instant.now();
 		HourlySummarisedHealthFileData hourlydData = saveHourlySummarisedHealthFileData(userId, user, hourlyAvgData,
 				fromHour);
+		Instant saveHourlySummarisedEndTime = Instant.now();
+		Duration saveHourlySummarisedProcessingTime = Duration.between(saveHourlySummarisedStartTime,
+				saveHourlySummarisedEndTime);
+		asyncLog("SummarisedEvent::{}::{} Processing time for saveHourlySummarised: {} ms", user.getId(),
+				AuthUtil.getUserPrincipal().getContextId(), saveHourlySummarisedProcessingTime.toMillis());
+
 		if (hourlydData != null) {
 			updateDailySummarised(userId, user, hourlydData);
 		}
@@ -484,12 +521,31 @@ public abstract class AbstractSummarisedDataProcessingStrategy implements Summar
 	}
 
 	public void updateDailySummarised(Long userId, User user, HourlySummarisedHealthFileData hourlySummarised) {
+		Instant dailyTimeCalcStartTime = Instant.now();
 		LocalDateTime startOfDay = hourlySummarised.getLocalDateTime().toLocalDate().atStartOfDay();
-		log.info("calculating daily : {}, {}", startOfDay);
+		Instant dailyTimeCalcEndTime = Instant.now();
+		Duration dailyTimeCalcProcessingTime = Duration.between(dailyTimeCalcStartTime, dailyTimeCalcEndTime);
+		asyncLog("SummarisedEvent::{}::{} Processing time for dailyTimeCalc: {} ms", user.getId(),
+				AuthUtil.getUserPrincipal().getContextId(), dailyTimeCalcProcessingTime.toMillis());
+		asyncLog("calculating daily : {}, {}", startOfDay);
+
+		Instant fetchHourlyAggregatesStartTime = Instant.now();
 		SummarisedAvgData hourlyAvgData = hourlySummarisedHealthFileDataRepository
 				.fetchHourlyAggregates(hourlySummarised.getUser().getId(), startOfDay);
+		Instant fetchHourlyAggregatesEndTime = Instant.now();
+		Duration fetchHourlyAggregatesProcessingTime = Duration.between(fetchHourlyAggregatesStartTime,
+				fetchHourlyAggregatesEndTime);
+		asyncLog("SummarisedEvent::{}::{} Processing time for fetchHourlyAggregates: {} ms", user.getId(),
+				AuthUtil.getUserPrincipal().getContextId(), fetchHourlyAggregatesProcessingTime.toMillis());
+
+		Instant saveDailySummarisedStartTime = Instant.now();
 		DailySummarisedHealthFileData dailydData = saveDailySummarisedHealthFileData(userId, user, hourlyAvgData,
 				startOfDay);
+		Instant saveDailySummarisedEndTime = Instant.now();
+		Duration saveDailySummarisedProcessingTime = Duration.between(saveDailySummarisedStartTime,
+				saveDailySummarisedEndTime);
+		asyncLog("SummarisedEvent::{}::{} Processing time for saveDailySummarised: {} ms", user.getId(),
+				AuthUtil.getUserPrincipal().getContextId(), saveDailySummarisedProcessingTime.toMillis());
 		if (dailydData != null) {
 			updateWeeklySummarised(userId, user, dailydData);
 			updateMonthlySummarised(userId, user, dailydData);
@@ -500,7 +556,7 @@ public abstract class AbstractSummarisedDataProcessingStrategy implements Summar
 			SummarisedAvgData avgData, LocalDateTime dateTime) {
 		DailySummarisedHealthFileData summarisedData = dailySummarisedHealthFileDataRepository
 				.findByUserIdAndDate(userId, dateTime).orElse(new DailySummarisedHealthFileData());
-		log.info("saving daily : duration {}, {}", avgData.getDuration(), summarisedData.getDuration());
+		asyncLog("saving daily : duration {}, {}", avgData.getDuration(), summarisedData.getDuration());
 		summarisedData.setUser(user);
 		summarisedData.setLocalDateTime(dateTime);
 		summarisedData.setDistance(avgData.getDistance());
@@ -510,20 +566,39 @@ public abstract class AbstractSummarisedDataProcessingStrategy implements Summar
 		summarisedData.setHeartRate(avgData.getHeartRate());
 		summarisedData.setHeartRateVariability(avgData.getHeartRateVariability());
 		summarisedData.setRestingHeartRate(avgData.getRestingHeartRate());
-		log.info("saving daily before : duration {}, {}", summarisedData.getDuration());
+		asyncLog("saving daily before : duration {}, {}", summarisedData.getDuration());
 		return dailySummarisedHealthFileDataRepository.save(summarisedData);
 	}
 
 	public void updateWeeklySummarised(Long userId, User user, DailySummarisedHealthFileData dailySummarised) {
+		Instant weekTimeCalcStartTime = Instant.now();
 		LocalDateTime fromWeek = dailySummarised.getLocalDateTime().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 				.withHour(0).withMinute(0).withSecond(0).withNano(0);
 		LocalDateTime endWeek = dailySummarised.getLocalDateTime().with(TemporalAdjusters.next(DayOfWeek.MONDAY))
 				.withHour(0).withMinute(0).withSecond(0).withNano(0);
-		log.info("calculating weekly : {}, {}", fromWeek, endWeek);
+		Instant weekTimeCalcEndTime = Instant.now();
+		Duration weekTimeCalcProcessingTime = Duration.between(weekTimeCalcStartTime, weekTimeCalcEndTime);
+		asyncLog("SummarisedEvent::{}::{} Processing time for weekTimeCalc: {} ms", user.getId(),
+				AuthUtil.getUserPrincipal().getContextId(), weekTimeCalcProcessingTime.toMillis());
+		asyncLog("calculating weekly : {}, {}", fromWeek, endWeek);
+
+		Instant fetchWeeklyAggregatesStartTime = Instant.now();
 		SummarisedAvgData dailyAvgData = dailySummarisedHealthFileDataRepository.fetchWeeklyAggregates(userId, fromWeek,
 				endWeek);
+		Instant fetchWeeklyAggregatesEndTime = Instant.now();
+		Duration fetchWeeklyAggregatesProcessingTime = Duration.between(fetchWeeklyAggregatesStartTime,
+				fetchWeeklyAggregatesEndTime);
+		asyncLog("SummarisedEvent::{}::{} Processing time for fetchWeeklyAggregates: {} ms", user.getId(),
+				AuthUtil.getUserPrincipal().getContextId(), fetchWeeklyAggregatesProcessingTime.toMillis());
+
+		Instant saveWeeklySummarisedStartTime = Instant.now();
 		WeeklySummarisedHealthFileData weeklyData = saveWeeklySummarisedHealthFileData(userId, user, dailyAvgData,
 				fromWeek);
+		Instant saveWeeklySummarisedEndTime = Instant.now();
+		Duration saveWeeklySummarisedProcessingTime = Duration.between(saveWeeklySummarisedStartTime,
+				saveWeeklySummarisedEndTime);
+		asyncLog("SummarisedEvent::{}::{} Processing time for saveWeeklySummarised: {} ms", user.getId(),
+				AuthUtil.getUserPrincipal().getContextId(), saveWeeklySummarisedProcessingTime.toMillis());
 	}
 
 	public WeeklySummarisedHealthFileData saveWeeklySummarisedHealthFileData(Long userId, User user,
@@ -543,15 +618,33 @@ public abstract class AbstractSummarisedDataProcessingStrategy implements Summar
 	}
 
 	public void updateMonthlySummarised(Long userId, User user, DailySummarisedHealthFileData dailySummarised) {
+		Instant monthTimeCalcStartTime = Instant.now();
 		LocalDateTime fromMonth = dailySummarised.getLocalDateTime().with(TemporalAdjusters.firstDayOfMonth())
 				.truncatedTo(ChronoUnit.DAYS);
 		LocalDateTime endMonth = dailySummarised.getLocalDateTime().with(TemporalAdjusters.firstDayOfNextMonth())
 				.truncatedTo(ChronoUnit.DAYS);
-		log.info("calculating monthly : {}, {}", fromMonth, endMonth);
+		Instant monthTimeCalcEndTime = Instant.now();
+		Duration monthTimeCalcProcessingTime = Duration.between(monthTimeCalcStartTime, monthTimeCalcEndTime);
+		asyncLog("SummarisedEvent::{}::{} Processing time for monthTimeCalc: {} ms", user.getId(),
+				AuthUtil.getUserPrincipal().getContextId(), monthTimeCalcProcessingTime.toMillis());
+		asyncLog("calculating monthly : {}, {}", fromMonth, endMonth);
+
+		Instant fetchMonthlyAggregatesStartTime = Instant.now();
 		SummarisedAvgData dailyAvgData = dailySummarisedHealthFileDataRepository.fetchMonthlyAggregates(userId, fromMonth,
 				endMonth);
-		MonthlySummarisedHealthFileData monthlyData = saveMonthlySummarisedHealthFileData(userId, user, dailyAvgData,
-				fromMonth);
+		Instant fetchMonthlyAggregatesEndTime = Instant.now();
+		Duration fetchMonthlyAggregatesProcessingTime = Duration.between(fetchMonthlyAggregatesStartTime,
+				fetchMonthlyAggregatesEndTime);
+		asyncLog("SummarisedEvent::{}::{} Processing time for fetchMonthlyAggregates: {} ms", user.getId(),
+				AuthUtil.getUserPrincipal().getContextId(), fetchMonthlyAggregatesProcessingTime.toMillis());
+
+		Instant saveMonthlySummarisedStartTime = Instant.now();
+		saveMonthlySummarisedHealthFileData(userId, user, dailyAvgData, fromMonth);
+		Instant saveMonthlySummarisedEndTime = Instant.now();
+		Duration saveMonthlySummarisedProcessingTime = Duration.between(saveMonthlySummarisedStartTime,
+				saveMonthlySummarisedEndTime);
+		asyncLog("SummarisedEvent::{}::{} Processing time for saveMonthlySummarised: {} ms", user.getId(),
+				AuthUtil.getUserPrincipal().getContextId(), saveMonthlySummarisedProcessingTime.toMillis());
 	}
 
 	public MonthlySummarisedHealthFileData saveMonthlySummarisedHealthFileData(Long userId, User user,

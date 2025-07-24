@@ -4,18 +4,13 @@ import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
-import java.util.Arrays;
-import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Component;
 
-import com.sportstech.config.model.Event;
 import com.sportstech.config.util.AuthUtil;
 import com.sportstech.healthfile.summarised.dto.AvgSummarisationDTO;
 import com.sportstech.healthfile.summarised.dto.SummarisedAvgData;
@@ -54,35 +49,17 @@ public class WearablesDataProcssingStrategy extends AbstractSummarisedDataProces
 	}
 
 	@Override
-	public SummarisedEventData processEvent(Event<SummarisedEventData> event) {
-		SummarisedEventData eventData = event.getData();
+	public SummarisedEventData processEvent(SummarisedEventData eventData, String eventId) {
 		Long userId = Objects.nonNull(eventData.getUserId()) ? eventData.getUserId()
 				: AuthUtil.getUserPrincipal().getUserId();
 		log.info("wearables data processing for userId : {}", eventData.getUserId());
 		User user = User.builder().id(userId).build();
 		LocalDateTime dateTime = resolveDateTime(eventData);
-		log.info("dateTime : {}", String.valueOf(dateTime));
-
+		log.info("wearables data processing for dateTime : {}", String.valueOf(dateTime));
+		processMinutelyData(userId, user, eventData, dateTime);
 		// NOTE: since garmin daily webhook data does not support specific timestamps of
 		// the day, minutely and hourly are not possible
-		boolean incomingDataIsFromGarmin = "GARMIN".equals(eventData.getSource());
-
-		Callable<Void> minutelyTask = () -> {
-			if (!incomingDataIsFromGarmin) {
-				processMinutelyData(userId, user, eventData, dateTime);
-			}
-			return null;
-		};
-
-		List<Callable<Void>> tasks = Arrays.asList(minutelyTask);
-		try {
-			List<Future<Void>> results = executorService.invokeAll(tasks);
-			for (Future<Void> result : results) {
-				result.get();
-			}
-		} catch (Exception e) {
-			log.error("Error during parallel task execution", e);
-		}
+		// boolean incomingDataIsFromGarmin = "GARMIN".equals(eventData.getSource());
 
 		return eventData;
 	}
@@ -99,7 +76,10 @@ public class WearablesDataProcssingStrategy extends AbstractSummarisedDataProces
 		SummarisedAvgData minutelyData = minutelySummarisedHealthFileDataRepository.findSummarised(userId, fromMinute);
 
 		MinutelySummarisedHealthFileData minutelySummarised = saveMinutelySummarisedHealthFileData(userId, user,
-				minutelyData, fromMinute);
+				minutelyData, fromMinute, "WEARABLES");
+		log.info("neeed to process wearables hourly");
+		log.info("processMinutelyData token: {}", AuthUtil.getAuthToken());
+		log.info("processMinutelyData fromMinute: {}", AuthUtil.getUserPrincipal());
 		updateHourlySummarised(userId, user, minutelySummarised);
 	}
 
@@ -199,14 +179,10 @@ public class WearablesDataProcssingStrategy extends AbstractSummarisedDataProces
 
 			internalData.setUser(user);
 			internalData.setLocalDateTime(dateTime);
-			internalData.setDistance(defaultValue(internalData.getDistance(), 0).doubleValue()
-					+ defaultValue(eventData.getDistance(), 0).doubleValue());
-			internalData.setDuration(defaultValue(internalData.getDuration(), 0).longValue()
-					+ defaultValue(eventData.getDuration(), 0).longValue());
-			internalData.setCalories((double) defaultValue(internalData.getCalories(), 0).longValue()
-					+ defaultValue(eventData.getCalories(), 0).longValue());
-			internalData.setSteps(
-					defaultValue(internalData.getSteps(), 0).longValue() + defaultValue(eventData.getSteps(), 0).longValue());
+			internalData.setDistance(defaultValue(eventData.getDistance(), 0).doubleValue());
+			internalData.setDuration(defaultValue(eventData.getDuration(), 0).longValue());
+			internalData.setCalories((double) defaultValue(eventData.getCalories(), 0).longValue());
+			internalData.setSteps(defaultValue(eventData.getSteps(), 0).longValue());
 			internalData.setHeartRate(heartRateData.getNewValue().doubleValue());
 			internalData.setHearRateCount(heartRateData.getCount());
 			internalData.setHeartRateCompensation(heartRateData.getCompensation());
