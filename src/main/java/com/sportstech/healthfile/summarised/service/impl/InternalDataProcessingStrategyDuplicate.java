@@ -8,7 +8,6 @@ import java.time.temporal.TemporalAdjusters;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.sportstech.config.model.Event;
 import com.sportstech.config.util.AuthUtil;
 import com.sportstech.healthfile.summarised.dto.AvgSummarisationDTO;
 import com.sportstech.healthfile.summarised.dto.SummarisedAvgData;
@@ -34,8 +33,7 @@ public class InternalDataProcessingStrategyDuplicate extends AbstractSummarisedD
 	}
 
 	@Override
-	public SummarisedEventData processEvent(Event<SummarisedEventData> event) {
-		SummarisedEventData eventData = event.getData();
+	public SummarisedEventData processEvent(SummarisedEventData eventData, String eventId) {
 		Long userId = AuthUtil.getUserPrincipal().getUserId();
 		User user = User.builder().id(userId).build();
 		LocalDateTime dateTime = null;

@@ -174,7 +174,7 @@ public class DataCorrectionServiceImpl implements DataCorrectionService {
 		LocalDateTime fromHour = minutelySummarised.getLocalDateTime().truncatedTo(ChronoUnit.HOURS);
 		log.info("calculating hourly : {}, {}", fromHour);
 		SummarisedAvgData hourlyAvgData = minutelySummarisedHealthFileDataRepository
-				.fetchHourlyAggregates(minutelySummarised.getUser().getId(), fromHour);
+				.fetchMinutelyAggregates(minutelySummarised.getUser().getId(), fromHour);
 		HourlySummarisedHealthFileData hourlydData = saveHourlySummarisedHealthFileData(userId, user, hourlyAvgData,
 				fromHour);
 		if (hourlydData != null) {
