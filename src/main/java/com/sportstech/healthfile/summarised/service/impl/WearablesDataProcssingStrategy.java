@@ -181,7 +181,7 @@ public class WearablesDataProcssingStrategy extends AbstractSummarisedDataProces
 			internalData.setLocalDateTime(dateTime);
 			internalData.setDistance(defaultValue(eventData.getDistance(), 0).doubleValue());
 			internalData.setDuration(defaultValue(eventData.getDuration(), 0).longValue());
-			internalData.setCalories((double) defaultValue(eventData.getCalories(), 0).longValue());
+			internalData.setCalories((double) defaultValue(eventData.getCalories(), 0).doubleValue());
 			internalData.setSteps(defaultValue(eventData.getSteps(), 0).longValue());
 			internalData.setHeartRate(heartRateData.getNewValue().doubleValue());
 			internalData.setHearRateCount(heartRateData.getCount());
