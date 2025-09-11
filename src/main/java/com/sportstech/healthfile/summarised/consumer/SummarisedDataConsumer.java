@@ -37,19 +37,28 @@ public class SummarisedDataConsumer extends AbstractKafkaConsumer<SummarisedEven
 	public void handle(Event<SummarisedEventData> event) {
 		// Instant startTime = Instant.now(); // Capture start time to calculate record
 		// processing time
-		RLock lock = redissonClient.getLock("HealthFileData-" + AuthUtil.getUserPrincipal().getUserId());
+		Long userId;
+
+		if (event.getData() != null && event.getData().getUserId() != null) {
+			userId = event.getData().getUserId();
+		} else if (AuthUtil.getUserPrincipal() != null) {
+			userId = AuthUtil.getUserPrincipal().getUserId();
+		} else {
+			userId = 1000001L;
+		}
+		RLock lock = redissonClient.getLock("HealthFileData-" + userId);
 		try {
 			lock.lock(5, TimeUnit.SECONDS);
-			log.info("Acquired lock for session: {}", AuthUtil.getUserPrincipal().getUserId());
+			log.info("Acquired lock for session: {}", userId);
 			summarisedDataProcessingStrategyFactory.getStrategy(event.getData()).processEvent(event.getData(),
 					event.getUuid());
-			log.info("Processed event for session: {}", AuthUtil.getUserPrincipal().getUserId());
+			log.info("Processed event for session: {}", userId);
 		} catch (Exception e) {
-			log.error("Error processing event for session {}: {}", AuthUtil.getUserPrincipal().getUserId(), e.getMessage());
+			log.error("Error processing event for session {}: {}", userId, e.getMessage());
 		} finally {
 			if (Objects.nonNull(lock) && lock.isLocked() && lock.isHeldByCurrentThread()) {
 				lock.unlock(); // Release the lock in doFinally
-				log.info("Released lock for session: {}", AuthUtil.getUserPrincipal().getUserId());
+				log.info("Released lock for session: {}", userId);
 			}
 			// Instant endTime = Instant.now(); // Capture end time
 			// Duration processingTime = Duration.between(startTime, endTime);

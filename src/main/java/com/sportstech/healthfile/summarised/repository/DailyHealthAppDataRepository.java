@@ -22,5 +22,8 @@ public interface DailyHealthAppDataRepository extends SportstechRepository<Daily
 
 	@Query(value = "SELECT * FROM daily_health_app_data WHERE user_id = :userId", nativeQuery = true)
 	List<DailyHealthAppData> findByUserId(@Param("userId") Long userId);
+	
+	
+
 
 }

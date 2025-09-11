@@ -20,6 +20,9 @@ public interface DailySummarisedHealthFileDataRepository
 
 	@Query(value = "SELECT * FROM daily_summarised_health_file_data WHERE local_date_time = CAST(:localDateTime AS TIMESTAMP) AND user_id = :userId", nativeQuery = true)
 	Optional<DailySummarisedHealthFileData> findByUserIdAndDate(Long userId, LocalDateTime localDateTime);
+	
+	@Query(value = "SELECT * FROM daily_summarised_health_file_data WHERE local_date_time = CAST(:localDateTime AS TIMESTAMP) AND user_id = :userId", nativeQuery = true)
+	Optional<DailySummarisedHealthFileData> getByUserIdAndDate(Long userId, LocalDateTime localDateTime);
 
 	
 	@Query(value = "SELECT \n"
