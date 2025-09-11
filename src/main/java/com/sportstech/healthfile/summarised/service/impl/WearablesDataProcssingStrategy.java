@@ -78,8 +78,6 @@ public class WearablesDataProcssingStrategy extends AbstractSummarisedDataProces
 		MinutelySummarisedHealthFileData minutelySummarised = saveMinutelySummarisedHealthFileData(userId, user,
 				minutelyData, fromMinute, "WEARABLES");
 		log.info("neeed to process wearables hourly");
-		log.info("processMinutelyData token: {}", AuthUtil.getAuthToken());
-		log.info("processMinutelyData fromMinute: {}", AuthUtil.getUserPrincipal());
 		updateHourlySummarised(userId, user, minutelySummarised);
 	}
 
