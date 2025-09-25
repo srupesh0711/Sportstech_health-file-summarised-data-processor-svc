@@ -53,6 +53,7 @@ public interface DailySummarisedHealthFileDataRepository
 			+ "    COALESCE(SUM(calories), 0) AS calories,\n"
 			+ "    COALESCE(SUM(steps), 0) AS steps,\n"
 			+ "    COALESCE(SUM(duration), 0) AS duration,\n"
+			+ "    COALESCE(SUM(sleep), 0) AS sleep,\n"
 			+ "    COALESCE(AVG(NULLIF(heart_rate, 0)), 0) AS heartRate,\n"
 			+ "    COALESCE(AVG(NULLIF(heart_rate_variability, 0)), 0) AS heartRateVariability,\n"
 			+ "    COALESCE(AVG(NULLIF(resting_heart_rate, 0)), 0) AS restingHeartRate\n"
