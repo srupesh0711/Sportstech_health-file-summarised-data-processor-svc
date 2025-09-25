@@ -26,4 +26,6 @@ public interface SummarisedAvgData {
 
 	Long getUserId();
 
+	Double getSleep();
+
 }

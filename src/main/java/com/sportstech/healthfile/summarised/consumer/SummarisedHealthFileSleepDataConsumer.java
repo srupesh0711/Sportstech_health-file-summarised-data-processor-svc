@@ -2,6 +2,8 @@ package com.sportstech.healthfile.summarised.consumer;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -10,11 +12,14 @@ import org.springframework.stereotype.Component;
 import com.jayway.jsonpath.JsonPath;
 import com.sportstech.config.kafka.AbstractKafkaConsumer;
 import com.sportstech.config.model.Event;
+import com.sportstech.healthfile.summarised.dto.SummarisedAvgData;
 import com.sportstech.healthfile.summarised.repository.DailySummarisedHealthFileDataRepository;
+import com.sportstech.healthfile.summarised.repository.MonthlySummarisedHealthFileDataRepository;
 import com.sportstech.healthfile.summarised.repository.OuraSleepSummarisedDataRepository;
 import com.sportstech.model.healthfile.oura.OuraSleepSummarisedData;
 import com.sportstech.model.healthfile.oura.dto.OuraSleepProducerDto;
 import com.sportstech.model.healthfile.summarised.DailySummarisedHealthFileData;
+import com.sportstech.model.healthfile.summarised.MonthlySummarisedHealthFileData;
 import com.sportstech.model.user.User;
 
 import lombok.extern.slf4j.Slf4j;
@@ -28,6 +33,9 @@ public class SummarisedHealthFileSleepDataConsumer extends AbstractKafkaConsumer
 	private DailySummarisedHealthFileDataRepository dailySummarisedHealthFileDataRepository;
 
 	@Autowired
+	private MonthlySummarisedHealthFileDataRepository monthlySummarisedHealthFileDataRepository;
+
+	@Autowired
 	private OuraSleepSummarisedDataRepository ouraSleepSummarisedDataRepository;
 
 	@Override
@@ -36,7 +44,7 @@ public class SummarisedHealthFileSleepDataConsumer extends AbstractKafkaConsumer
 		OuraSleepProducerDto eventData = event.getData();
 		OuraSleepSummarisedData sleepData = OuraSleepSummarisedData.builder().userId(eventData.getUserId())
 				.bedStartTime(resolveDateTime(eventData.getBedStartTime()))
-				.bedEndTime(resolveDateTime(eventData.getBedStartTime())).localTime(eventData.isLocalTime())
+				.bedEndTime(resolveDateTime(eventData.getBedEndTime())).localTime(eventData.isLocalTime())
 				.averageHrv(eventData.getAverageHrv()).restingHeartRate(eventData.getRestingHeartRate())
 				.sleepDay(resolveDate(eventData.getSleepDay())).sleepDurationInSec(eventData.getSleepDurationInSec()).build();
 
@@ -47,14 +55,17 @@ public class SummarisedHealthFileSleepDataConsumer extends AbstractKafkaConsumer
 
 		DailySummarisedHealthFileData dailyData = dailySummarisedHealthFileDataRepository
 				.getByUserIdAndDate(eventData.getUserId(), localDateTime).orElse(new DailySummarisedHealthFileData());
-		dailyData.setUser(User.builder().id(eventData.getUserId()).build());
+		User user = User.builder().id(eventData.getUserId()).build();
+		dailyData.setUser(user);
 		double hours = eventData.getSleepDurationInSec() / 3600.0;
-		log.info("hours sleep : {}", hours);
 		double existingSleepHours = dailyData.getSleep() != null ? dailyData.getSleep() : 0.0;
 		double totalSleepHours = existingSleepHours + hours;
+		dailyData.setLocalDateTime(localDateTime);
 		dailyData.setSleep(totalSleepHours);
 		dailyData.setRestingHeartRate(sleepData.getRestingHeartRate());
-		dailySummarisedHealthFileDataRepository.save(dailyData);
+		DailySummarisedHealthFileData dailySummarised = dailySummarisedHealthFileDataRepository.save(dailyData);
+
+		updateMonthlySummarised(eventData.getUserId(), user, dailySummarised);
 
 		// Once we receive insert into oura sleep data and send the summation to
 		// daily_summarised data by finding the user_id and date;
@@ -74,6 +85,37 @@ public class SummarisedHealthFileSleepDataConsumer extends AbstractKafkaConsumer
 	private LocalDate resolveDate(String localTime) {
 		LocalDate localDate = LocalDate.parse(localTime);
 		return localDate;
+	}
+
+	public void updateMonthlySummarised(Long userId, User user, DailySummarisedHealthFileData dailySummarised) {
+
+		LocalDateTime fromMonth = dailySummarised.getLocalDateTime().with(TemporalAdjusters.firstDayOfMonth())
+				.truncatedTo(ChronoUnit.DAYS);
+		LocalDateTime endMonth = dailySummarised.getLocalDateTime().with(TemporalAdjusters.firstDayOfNextMonth())
+				.truncatedTo(ChronoUnit.DAYS);
+
+		SummarisedAvgData dailyAvgData = dailySummarisedHealthFileDataRepository.fetchMonthlyAggregates(userId, fromMonth,
+				endMonth);
+
+		saveMonthlySummarisedHealthFileData(userId, user, dailyAvgData, fromMonth);
+
+	}
+
+	public MonthlySummarisedHealthFileData saveMonthlySummarisedHealthFileData(Long userId, User user,
+			SummarisedAvgData avgData, LocalDateTime dateTime) {
+		MonthlySummarisedHealthFileData summarisedData = monthlySummarisedHealthFileDataRepository
+				.findByUserIdAndDate(userId, dateTime).orElse(new MonthlySummarisedHealthFileData());
+		summarisedData.setUser(user);
+		summarisedData.setLocalDateTime(dateTime);
+		summarisedData.setDistance(avgData.getDistance());
+		summarisedData.setDuration(avgData.getDuration());
+		summarisedData.setCalories(avgData.getCalories());
+		summarisedData.setSteps(avgData.getSteps());
+		summarisedData.setHeartRate(avgData.getHeartRate());
+		summarisedData.setHeartRateVariability(avgData.getHeartRateVariability());
+		summarisedData.setRestingHeartRate(avgData.getRestingHeartRate());
+		summarisedData.setSleep(avgData.getSleep());
+		return monthlySummarisedHealthFileDataRepository.save(summarisedData);
 	}
 
 }
