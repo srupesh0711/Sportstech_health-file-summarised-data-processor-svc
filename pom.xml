@@ -17,7 +17,7 @@
 		<java.version>17</java.version>
 		<stl-config.version>0.0.43</stl-config.version>
 		<health-file-model-library.version>0.0.14</health-file-model-library.version>
-		<enum-model-library.version>0.0.21</enum-model-library.version>
+		<enum-model-library.version>0.0.22</enum-model-library.version>
 	</properties>
 	<dependencies>
 		<dependency>
