@@ -12,7 +12,11 @@ import com.sportstech.model.healthfile.summarised.DailyInternalData;
 @RepositoryRestResource(exported = false)
 public interface DailyInternalDataRepository extends SportstechRepository<DailyInternalData, Long> {
 
-	@Query(value = "SELECT * FROM daily_internal_data WHERE local_date_time = CAST(:localDateTime AS TIMESTAMP) AND user_id = :userId", nativeQuery = true)
+	@Query(value = """
+			SELECT * FROM daily_internal_data
+			WHERE local_date_time = CAST(:localDateTime AS TIMESTAMP)
+			AND user_id = :userId
+			""", nativeQuery = true)
 	Optional<DailyInternalData> findByUserIdAndDate(Long userId, LocalDateTime localDateTime);
 
 }

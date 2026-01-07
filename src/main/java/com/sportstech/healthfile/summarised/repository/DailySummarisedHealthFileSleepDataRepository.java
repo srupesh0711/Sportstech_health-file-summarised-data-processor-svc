@@ -14,7 +14,12 @@ import com.sportstech.model.healthfile.summarised.sleep.DailySummarisedHealthFil
 public interface DailySummarisedHealthFileSleepDataRepository
 		extends SportstechRepository<DailySummarisedHealthFileSleepData, Long> {
 
-	@Query(value = "SELECT * FROM daily_summarised_health_file_sleep_data WHERE daily_summarised_health_file_data_id = :dailySummarisedHealthFileDataId AND start_time = :startTime AND end_time = :endTime", nativeQuery = true)
+	@Query(value = """
+			SELECT * FROM daily_summarised_health_file_sleep_data
+			WHERE daily_summarised_health_file_data_id = :dailySummarisedHealthFileDataId
+			AND start_time = :startTime
+			AND end_time = :endTime
+			""", nativeQuery = true)
 	Optional<DailySummarisedHealthFileSleepData> getDailySummarisedHealthFileSleepDataByTime(
 			@Param("dailySummarisedHealthFileDataId") Long dailySummarisedHealthFileDataId,
 			@Param("startTime") LocalDateTime startTime, @Param("endTime") LocalDateTime endTime);

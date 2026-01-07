@@ -12,8 +12,13 @@ import com.sportstech.model.healthfile.summarised.MinutelyInternalData;
 public interface MinutelyInternalDataRepository extends SportstechRepository<MinutelyInternalData, Long> {
 
 	// @formatter:off
-	
-	@Query(value = "SELECT * FROM minutely_internal_data WHERE local_date_time = CAST(:localDateTime AS TIMESTAMP) AND user_id = :userId", nativeQuery = true)
-	Optional<MinutelyInternalData> findByUserIdAndDate(@Param("userId")Long userId,	@Param("localDateTime") LocalDateTime localDateTime);
-	
+
+	@Query(value = """
+			SELECT * FROM minutely_internal_data
+			WHERE local_date_time = CAST(:localDateTime AS TIMESTAMP)
+			AND user_id = :userId
+			""", nativeQuery = true)
+	Optional<MinutelyInternalData> findByUserIdAndDate(@Param("userId") Long userId,
+			@Param("localDateTime") LocalDateTime localDateTime);
+
 }

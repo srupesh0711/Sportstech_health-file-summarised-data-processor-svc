@@ -15,12 +15,20 @@ import com.sportstech.model.healthfile.summarised.sleep.MonthlySummarisedHealthF
 public interface MonthlySummarisedHealthFileSleepDataRepository
 		extends SportstechRepository<MonthlySummarisedHealthFileSleepData, Long> {
 
-	@Query(value = "SELECT * FROM monthly_summarised_health_file_sleep_data WHERE monthly_summarised_health_file_data_id = :monthlySummarisedHealthFileDataId AND start_time = :startTime AND end_time = :endTime", nativeQuery = true)
+	@Query(value = """
+			SELECT * FROM monthly_summarised_health_file_sleep_data
+			WHERE monthly_summarised_health_file_data_id = :monthlySummarisedHealthFileDataId
+			AND start_time = :startTime
+			AND end_time = :endTime
+			""", nativeQuery = true)
 	Optional<MonthlySummarisedHealthFileSleepData> getMonthlySummarisedHealthFileSleepDataByTime(
 			@Param("monthlySummarisedHealthFileDataId") Long monthlySummarisedHealthFileDataId,
 			@Param("startTime") LocalDateTime startTime, @Param("endTime") LocalDateTime endTime);
 
-	@Query(value = "SELECT * FROM monthly_summarised_health_file_sleep_data WHERE monthly_summarised_health_file_data_id = :monthlySummarisedHealthFileDataId", nativeQuery = true)
+	@Query(value = """
+			SELECT * FROM monthly_summarised_health_file_sleep_data
+			WHERE monthly_summarised_health_file_data_id = :monthlySummarisedHealthFileDataId
+			""", nativeQuery = true)
 	List<MonthlySummarisedHealthFileSleepData> getByMonthlySummarisedHealthFileDataId(
 			@Param("monthlySummarisedHealthFileDataId") Long monthlySummarisedHealthFileDataId);
 

@@ -16,14 +16,18 @@ public interface DailyHealthAppDataRepository extends SportstechRepository<Daily
 
 	// @formatter:off
 
-	@Query(value = "SELECT * FROM daily_health_app_data WHERE local_date_time = CAST(:localDateTime AS TIMESTAMP) AND user_id = :userId", nativeQuery = true)
+	@Query(value = """
+			SELECT * FROM daily_health_app_data
+			WHERE local_date_time = CAST(:localDateTime AS TIMESTAMP)
+			AND user_id = :userId
+			""", nativeQuery = true)
 	Optional<DailyHealthAppData> findByUserIdAndDate(@Param("userId") Long userId,
 			@Param("localDateTime") LocalDateTime localDateTime);
 
-	@Query(value = "SELECT * FROM daily_health_app_data WHERE user_id = :userId", nativeQuery = true)
+	@Query(value = """
+			SELECT * FROM daily_health_app_data
+			WHERE user_id = :userId
+			""", nativeQuery = true)
 	List<DailyHealthAppData> findByUserId(@Param("userId") Long userId);
-	
-	
-
 
 }
