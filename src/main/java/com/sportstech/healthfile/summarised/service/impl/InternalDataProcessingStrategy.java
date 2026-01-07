@@ -112,7 +112,8 @@ public class InternalDataProcessingStrategy extends AbstractSummarisedDataProces
 				defaultValue(internalData.getDuration(), 0).longValue() + defaultValue(eventData.getDuration(), 0).longValue());
 		internalData.setCalories((double) defaultValue(internalData.getCalories().doubleValue(), 0)
 				+ (double) defaultValue(eventData.getCalories(), 0));
-		internalData.setSteps(defaultValue(eventData.getSteps(), 0).longValue());
+		internalData.setSteps(
+				defaultValue(internalData.getSteps(), 0).longValue() + defaultValue(eventData.getSteps(), 0).longValue());
 		internalData.setHeartRate(heartRateData.getNewValue().doubleValue());
 		internalData.setHearRateCount(heartRateData.getCount());
 		internalData.setHeartRateCompensation(heartRateData.getCompensation());

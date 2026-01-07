@@ -13,7 +13,11 @@ public interface HourlyWearablesDataRepository extends SportstechRepository<Hour
 
 	// @formatter:off
 
-	@Query(value = "SELECT * FROM hourly_wearables_data WHERE local_date_time = CAST(:localDateTime AS TIMESTAMP) AND user_id = :userId", nativeQuery = true)
+	@Query(value = """
+			SELECT * FROM hourly_wearables_data
+			WHERE local_date_time = CAST(:localDateTime AS TIMESTAMP)
+			AND user_id = :userId
+			""", nativeQuery = true)
 	Optional<HourlyWearablesData> findByUserIdAndDate(@Param("userId") Long userId,
 			@Param("localDateTime") LocalDateTime localDateTime);
 

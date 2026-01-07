@@ -108,6 +108,44 @@
 	<build>
 		<plugins>
 			<plugin>
+				<groupId>org.codehaus.mojo</groupId>
+				<artifactId>wagon-maven-plugin</artifactId>
+				<version>2.0.2</version>
+				<executions>
+					<execution>
+						<id>download-formatter</id>
+						<phase>generate-resources</phase>
+						<goals>
+							<goal>download-single</goal>
+						</goals>
+						<configuration>
+							<url>https://dpbi0d2m5fp2m.cloudfront.net/code-formatter/javaFormatter.xml</url>
+							<toFile>${project.build.directory}/javaFormatter.xml</toFile>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+
+			<plugin>
+				<groupId>net.revelc.code.formatter</groupId>
+				<artifactId>formatter-maven-plugin</artifactId>
+				<version>2.29.0</version>
+				<configuration>
+					<configFile>${project.build.directory}/javaFormatter.xml</configFile>
+					<sourceDirectory>${project.build.sourceDirectory}</sourceDirectory>
+					<testSourceDirectory>${project.build.testSourceDirectory}</testSourceDirectory>
+					<lineEnding>AUTO</lineEnding>
+				</configuration>
+				<executions>
+					<execution>
+						<goals>
+							<goal>validate</goal>
+						</goals>
+						<phase>verify</phase>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 	            <executions>
