@@ -3,6 +3,7 @@
 *.ipr
 *.iws
 *.jar
+!opentelemetry-javaagent.jar
 *.sw?
 *~
 .#*
